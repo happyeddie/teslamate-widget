@@ -3261,56 +3261,30 @@ test("iCloud 读取和写入失败不会泄露配置", async (t) => {
   });
 });
 
-test("手动更新只安装确认过且匹配正式发布的脚本", async (t) => {
+test("手动更新比较 main 完整源码且仅在确认后安装", async (t) => {
   const installedPath = "Tesla Widget.js";
   const installedSource = fs.readFileSync(SCRIPT_PATH, "utf8");
-  const installedVersion = require("../package.json").version;
-  const installedDeclaration = `const SCRIPT_VERSION = "${installedVersion}";`;
-  assert.ok(installedSource.includes(installedDeclaration));
-  const versionParts = installedVersion.split(".").map(Number);
-  versionParts[2]++;
-  const nextVersion = versionParts.join(".");
-  const candidate = installedSource.replace(
-    installedDeclaration,
-    `const SCRIPT_VERSION = "${nextVersion}";`
-  ) + "\n// 新版测试\n";
-  const release = {
-    tag_name: `v${nextVersion}`,
-    draft: false,
-    prerelease: false,
-    body: "更新说明",
-    assets: [{
-      name: "Tesla-Widget.js",
-      size: Buffer.byteLength(candidate),
-      browser_download_url: "https://unexpected.example.test/script.js"
-    }]
-  };
+  const candidate = installedSource.replace(/\nawait main\(\);\s*$/, "\n// 新版测试\nawait main();\n");
+  const concurrentSource = installedSource + "\n// 同步时发生的本地编辑\n";
+  assert.notEqual(candidate, installedSource);
+
   const cases = [
     { name: "成功替换并保留上一版", title: "更新已保存", updated: true, backedUp: true },
-    { name: "取消不下载", title: `更新到 v${nextVersion}？`, confirm: -1, checksOnly: true },
+    { name: "取消时只检查源码", title: "安装更新？", confirm: -1 },
+    { name: "正文完全一致", title: "暂无可用更新", source: installedSource, noPrompt: true },
+    { name: "HTTP 失败", title: "检查更新失败", status: 404, noPrompt: true },
+    { name: "HTML 响应", title: "检查更新失败", source: "<html>Error</html>", noPrompt: true },
     {
-      name: "相同版本不重新下载",
-      title: "暂无可用更新",
-      release: { ...release, tag_name: `v${installedVersion}` },
-      checksOnly: true,
-      noPrompt: true
-    },
-    {
-      name: "预发布不进入安装",
+      name: "脚本截断",
       title: "检查更新失败",
-      release: { ...release, prerelease: true },
-      checksOnly: true,
+      source: candidate.slice(0, -15),
       noPrompt: true
     },
     {
-      name: "下载字节数不匹配",
-      title: "更新失败",
-      source: candidate + " "
-    },
-    {
-      name: "正文版本不匹配",
-      title: "更新失败",
-      source: candidate.replace(`"${nextVersion}"`, `"${installedVersion}"`)
+      name: "UTF-8 字节超限",
+      title: "检查更新失败",
+      source: candidate.replace("// 新版测试", "// " + "界".repeat(350000)),
+      noPrompt: true
     },
     {
       name: "提交失败保留上一版",
@@ -3319,15 +3293,14 @@ test("手动更新只安装确认过且匹配正式发布的脚本", async (t) =
       backedUp: true
     },
     {
-      name: "旧会话无法覆盖已更新文件",
+      name: "确认期间同步的新正文不会被覆盖",
       title: "更新失败",
-      onDisk: candidate
+      concurrentSource
     },
     {
       name: "脚本名称不匹配时不联网",
       title: "无法在线更新",
       scriptName: "Telsa Car",
-      checksOnly: true,
       noPrompt: true
     }
   ];
@@ -3335,7 +3308,6 @@ test("手动更新只安装确认过且匹配正式发布的脚本", async (t) =
   for (const updateCase of cases) {
     await t.test(updateCase.name, async (subtest) => {
       const fixture = readyICloudFixture();
-      const previous = updateCase.onDisk ?? installedSource;
       const result = await runScriptableScript({
         ...fixture,
         runsInApp: true,
@@ -3345,25 +3317,30 @@ test("手动更新只安装确认过且匹配正式发布的脚本", async (t) =
           ...(!updateCase.noPrompt ? [{ index: updateCase.confirm ?? 0 }] : []),
           { index: 0 }
         ],
-        iCloudFiles: { ...fixture.iCloudFiles, [installedPath]: previous },
+        iCloudFiles: { ...fixture.iCloudFiles, [installedPath]: installedSource },
         iCloudDownloadedFiles: [...fixture.iCloudDownloadedFiles, installedPath],
         iCloudFailures: updateCase.failures,
-        jsonResponse: updateCase.release ?? release,
+        iCloudFileEvents: updateCase.concurrentSource ? [{
+          afterOperation: "alertPresent",
+          atCall: 2,
+          files: { [installedPath]: updateCase.concurrentSource }
+        }] : [],
+        stringResponseStatus: updateCase.status,
         stringResponse: () => updateCase.source ?? candidate
       });
       cleanupRuntimeDirectories(subtest, result);
 
-      const expectedRequests = updateCase.scriptName ? [] : [
-        "https://api.github.com/repos/happyeddie/teslamate-widget/releases/latest"
-      ];
-      if (!updateCase.checksOnly) {
-        expectedRequests.push(`https://github.com/happyeddie/teslamate-widget/releases/download/v${nextVersion}/Tesla-Widget.js`);
-      }
-      assert.deepEqual(result.requests.map(({ url }) => url), expectedRequests);
+      assert.deepEqual(result.requests, updateCase.scriptName ? [] : [{
+        url: "https://raw.githubusercontent.com/happyeddie/teslamate-widget/main/Telsa%20Car.js",
+        method: "GET",
+        headers: { "Cache-Control": "no-cache" },
+        timeoutInterval: 30
+      }]);
       assert.equal(result.alerts.at(-1).title, updateCase.title);
       assert.equal(result.script.completed, true);
       const directory = result.iCloudDocumentsDirectory;
-      assert.equal(fs.readFileSync(path.join(directory, installedPath), "utf8"), updateCase.updated ? candidate : previous);
+      const expectedSource = updateCase.updated ? candidate : (updateCase.concurrentSource ?? installedSource);
+      assert.equal(fs.readFileSync(path.join(directory, installedPath), "utf8"), expectedSource);
       const backup = path.join(directory, installedPath + ".bak");
       if (updateCase.backedUp) {
         assert.equal(fs.readFileSync(backup, "utf8"), installedSource);

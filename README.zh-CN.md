@@ -53,9 +53,9 @@
 
 ### 在 Scriptable 内更新
 
-完成配置后，在 Scriptable App 内手动运行 `Tesla Widget`，选择“检查更新”。查看版本和发布说明后，确认下载。更新会替换 iCloud 中的脚本，将上一版保留为同目录的 `Tesla Widget.js.bak`，并保留车辆配置和缓存。保存后重新打开并运行脚本。
+完成配置后，在 Scriptable App 内手动运行 `Tesla Widget`，选择“检查更新”。脚本会获取 GitHub `main` 分支的源码，发现与本机内容不同时会请你确认安装。更新会替换 iCloud 中的脚本，将上一版保留为同目录的 `Tesla Widget.js.bak`，并保留车辆配置和缓存。保存后重新打开并运行脚本。
 
-如需手动恢复，在“文件”App 的 Scriptable iCloud Drive 目录中，用备份副本替换 `Tesla Widget.js`。请一次只在一台设备上更新，等 iCloud 同步后再操作其他设备。旧版用户需先手动安装一次带有“检查更新”入口的版本。
+如需手动恢复，在“文件”App 的 Scriptable iCloud Drive 目录中，用备份副本替换 `Tesla Widget.js`。请一次只在一台设备上更新，等 iCloud 同步后再操作其他设备。如果已安装的脚本尚无更新入口，或仍从 GitHub Release 检查更新，请先用 `main` 上的脚本手动覆盖一次。
 
 ### iCloud 同步、迁移与安全边界
 

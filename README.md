@@ -53,9 +53,9 @@ Cache files are stored in the `tesla/` folder under Scriptable documents.
 
 ### Updating in Scriptable
 
-After configuring the widget, manually run `Tesla Widget` in Scriptable and choose **Check for Updates**. Review the version and release notes, then confirm the download. The update replaces the iCloud script and keeps the previous version beside it as `Tesla Widget.js.bak`. Reopen the script and run it again. Vehicle configuration and caches are preserved.
+After configuring the widget, manually run `Tesla Widget` in Scriptable and choose **Check for Updates**. Scriptable fetches the source from the GitHub `main` branch. If the source differs from your installed copy, confirm the installation. The update replaces the iCloud script and keeps the previous version beside it as `Tesla Widget.js.bak`. Reopen the script and run it again. Vehicle configuration and caches are preserved.
 
-To recover manually, copy the backup over `Tesla Widget.js` in the Scriptable iCloud Drive folder. Update on one device at a time and allow iCloud to synchronize before updating elsewhere. If your installed version predates the update menu, install a version with the menu manually once.
+To recover manually, copy the backup over `Tesla Widget.js` in the Scriptable iCloud Drive folder. Update on one device at a time and allow iCloud to synchronize before updating elsewhere. If your installed script lacks this feature or still checks GitHub Releases, replace it manually once with the script from `main`.
 
 ### iCloud synchronization, migration, and security
 

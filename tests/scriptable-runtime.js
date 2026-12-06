@@ -1109,6 +1109,7 @@ async function runScriptableScript(options = {}) {
       if (typeof options.stringResponse !== "function") {
         throw new Error("Missing mock string response");
       }
+      this.response = { statusCode: options.stringResponseStatus ?? 200 };
       return options.stringResponse(this);
     }
   }
@@ -1189,7 +1190,7 @@ async function runScriptableScript(options = {}) {
       requests: requestLog.map((request) => ({
         url: request.url,
         method: request.method,
-        headers: request.headers,
+        headers: { ...request.headers },
         timeoutInterval: request.timeoutInterval
       })),
       script: clone(scriptState),
