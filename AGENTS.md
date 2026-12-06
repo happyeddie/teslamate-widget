@@ -88,8 +88,8 @@ npm run capture:iphone:mirror:widget
 
 ## 部署到 Scriptable iCloud
 
-- App 内手动运行已配置的 `Tesla Widget` 时可选择“检查更新”。发布步骤见 `docs/testing.md`，Widget 刷新和原生点击运行仍走原有路径。
-- 在线更新只操作 Scriptable iCloud documents 中的脚本、同目录的 `Tesla Widget.js.pending` 和 `Tesla Widget.js.bak`。这些工件只包含脚本源码，不读取或写入车辆配置和缓存。版本号同时维护在脚本头部和 `package.json`。
+- App 内手动运行已配置的 `Tesla Widget` 时可选择“检查更新”。更新验收步骤见 `docs/testing.md`，Widget 刷新和原生点击运行仍走原有路径。
+- 在线更新只操作 Scriptable iCloud documents 中的脚本、同目录的 `Tesla Widget.js.pending` 和 `Tesla Widget.js.bak`。这些工件只包含脚本源码，不读取或写入车辆配置和缓存。在线更新从 GitHub `main` 分支获取并比较完整源码。
 
 - macOS 上的 Scriptable iCloud documents 目录使用与用户无关的路径表示：`$HOME/Library/Mobile Documents/iCloud~dk~simonbs~Scriptable/Documents`。
 - 仓库源文件是 `Telsa Car.js`，运行文件固定部署为上述目录中的 `Tesla Widget.js`；两个文件名的差异是历史兼容约定，不要擅自重命名。
