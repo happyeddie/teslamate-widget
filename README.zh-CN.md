@@ -36,7 +36,7 @@
 
 ## 安装与配置
 
-1. 将 `Telsa Car.js` 复制到 Scriptable。
+1. 将 `Telsa Car.js` 复制到 Scriptable，并将安装后的脚本命名为 `Tesla Widget`。
 2. 打开 Scriptable 并首次运行脚本。尚未发现配置时，首个菜单会显示“重试同步 / 创建新配置 / 取消”；请按需先重试 iCloud 同步，只有明确选择“创建新配置”后才会进入表单，此前不会请求车辆服务。已经配置过的旧设备会改为显示 Keychain 迁移到 iCloud Drive 的确认提示。
 3. 选择“创建新配置”后，填写以下配置并点击“保存”：
    - **高德 API Key**：高德 Web 服务静态地图请求使用的 Key。
@@ -50,6 +50,12 @@
 点击已完成配置的 Widget 会通过 Scriptable 原生脚本交互直接打开当前车辆的 TeslaMate 页面，不会经过操作菜单；关闭页面返回桌面后，Scriptable 可按原生交互刷新 Widget。需要修改现有配置时，请在 Scriptable App 内手动运行脚本，选择“管理配置”，修改后保存；同一菜单也可选择“打开 TeslaMate”。尚未配置、配置需迁移或 iCloud 配置异常时，脚本仍会展示对应的安全配置菜单。Widget 刷新过程不会弹出配置表单。
 
 缓存文件会写入 Scriptable documents 目录下的 `tesla/` 文件夹。
+
+### 在 Scriptable 内更新
+
+完成配置后，在 Scriptable App 内手动运行 `Tesla Widget`，选择“检查更新”。查看版本和发布说明后，确认下载。更新会替换 iCloud 中的脚本，将上一版保留为同目录的 `Tesla Widget.js.bak`，并保留车辆配置和缓存。保存后重新打开并运行脚本。
+
+如需手动恢复，在“文件”App 的 Scriptable iCloud Drive 目录中，用备份副本替换 `Tesla Widget.js`。请一次只在一台设备上更新，等 iCloud 同步后再操作其他设备。旧版用户需先手动安装一次带有“检查更新”入口的版本。
 
 ### iCloud 同步、迁移与安全边界
 

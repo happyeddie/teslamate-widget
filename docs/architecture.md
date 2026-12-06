@@ -24,7 +24,7 @@
 
 `Telsa Car.js` 是唯一 Scriptable 入口。它按运行上下文分成三条路径：
 
-1. App 内运行：从 Scriptable iCloud documents 读取配置；文件未下载时等待下载，配置缺失、损坏或需迁移时按状态展示受限操作；配置完整时，Widget 点击来源直接打开 TeslaMate，手动运行来源显示“打开 TeslaMate / 管理配置”菜单。
+1. App 内运行：从 Scriptable iCloud documents 读取配置；文件未下载时等待下载，配置缺失、损坏或需迁移时按状态展示受限操作；配置完整时，Widget 点击来源直接打开 TeslaMate，手动运行来源显示“打开 TeslaMate / 管理配置 / 检查更新”菜单。
 2. 锁屏 accessory widget：先执行 iCloud 配置门禁；仅 `ready` 时拉取或读取缓存车辆数据并绘制圆形电量图，其他状态只显示静态同步提示。
 3. 桌面 widget：先执行 iCloud 配置门禁；仅 `ready` 时拉取车辆状态、地理编码和地图并构建中号 widget，其他状态只显示静态同步提示。
 

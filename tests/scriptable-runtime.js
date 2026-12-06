@@ -62,6 +62,10 @@ class Image {
 }
 
 class Data {
+  static fromString(value) {
+    return { getBytes: () => Array.from(Buffer.from(value, "utf8")) };
+  }
+
   static fromBase64String(value) {
     return { kind: "base64", length: value.length };
   }
@@ -1100,6 +1104,13 @@ async function runScriptableScript(options = {}) {
       }
       return clone(options.jsonResponse);
     }
+
+    async loadString() {
+      if (typeof options.stringResponse !== "function") {
+        throw new Error("Missing mock string response");
+      }
+      return options.stringResponse(this);
+    }
   }
 
   const sandbox = {
@@ -1146,7 +1157,7 @@ async function runScriptableScript(options = {}) {
         lifecycle.push("script.complete");
         scriptState.completed = true;
       },
-      name: () => "Telsa Car",
+      name: () => options.scriptName ?? "Telsa Car",
       setWidget: (widget) => {
         scriptState.widget = widget;
       }

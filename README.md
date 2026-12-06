@@ -36,7 +36,7 @@ A [Scriptable](https://scriptable.app/) widget script for TeslaMate. It shows ve
 
 ## Installation and Configuration
 
-1. Copy `Telsa Car.js` into Scriptable.
+1. Copy `Telsa Car.js` into Scriptable and name the installed script `Tesla Widget`.
 2. Open Scriptable and run the script once. If no configuration is visible yet, the first menu offers **Retry Sync**, **Create New Configuration**, and **Cancel**. Choose **Create New Configuration** only after retrying iCloud synchronization as needed; the form does not open until you make that choice, and no vehicle-service request is made first. An older configured device instead shows a confirmation before migrating its Keychain configuration to iCloud Drive.
 3. After choosing **Create New Configuration**, enter the following values and tap **Save**:
    - **AMap API Key**: the Web Service key used by the static map request.
@@ -50,6 +50,12 @@ The three values are saved as one versioned configuration file in Scriptable's i
 Tapping a configured widget uses Scriptable's native script interaction to open the current vehicle's TeslaMate page directly without an action menu. After the page is dismissed, Scriptable can refresh the widget through that native interaction. To update an existing configuration, manually run the script in the Scriptable app, choose **Manage Configuration**, edit the values, and save; the same menu also provides **Open TeslaMate**. A safe configuration menu is still shown when setup is incomplete, migration is required, or the iCloud configuration has an error. Configuration dialogs are never shown from a widget refresh.
 
 Cache files are stored in the `tesla/` folder under Scriptable documents.
+
+### Updating in Scriptable
+
+After configuring the widget, manually run `Tesla Widget` in Scriptable and choose **Check for Updates**. Review the version and release notes, then confirm the download. The update replaces the iCloud script and keeps the previous version beside it as `Tesla Widget.js.bak`. Reopen the script and run it again. Vehicle configuration and caches are preserved.
+
+To recover manually, copy the backup over `Tesla Widget.js` in the Scriptable iCloud Drive folder. Update on one device at a time and allow iCloud to synchronize before updating elsewhere. If your installed version predates the update menu, install a version with the menu manually once.
 
 ### iCloud synchronization, migration, and security
 
