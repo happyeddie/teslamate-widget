@@ -1,11 +1,16 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: red; icon-glyph: car-side;
+const SCRIPT_VERSION = "0.2.0";
 const params = parseWidgetParameters(args.widgetParameter);
 
 const MEDIUM_WIDGET_HEIGHT = 176;
 const MAP_PANEL_SIZE = 176;
 const RUNTIME_CONFIG_KEY = "teslamate-widget.config.v1";
+const RELEASE_REPOSITORY = "happyeddie/teslamate-widget";
+const RELEASE_SCRIPT_ASSET = "Tesla-Widget.js";
+const INSTALLED_SCRIPT_NAME = "Tesla Widget";
+const MAX_RELEASE_SCRIPT_BYTES = 1024 * 1024;
 
 /**
  * 解析 Scriptable Widget 参数为去除空白的非空标记列表。
@@ -1125,11 +1130,151 @@ function resolveCarId() {
 }
 
 /**
- * 展示已配置 App 的操作菜单，并按固定动作下标打开页面或进入配置管理。
+ * 从正式发布标签或脚本头部解析三段稳定版本号；拒绝预发布和不安全的整数。
+ */
+function parseScriptVersion(value) {
+  if (typeof value !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value)) {
+    return null;
+  }
+  const version = value.split(".").map(Number);
+  return version.every(Number.isSafeInteger) && version.join(".") === value ? version : null;
+}
+
+/**
+ * 仅识别 Scriptable 标准头部后的版本声明，避免将响应正文中的其他版本号当成脚本版本。
+ */
+function readScriptVersion(source) {
+  if (typeof source !== "string" || !source.startsWith("// Variables used by Scriptable.\n")) {
+    return null;
+  }
+  const declaration = source.split("\n", 4)[3];
+  return /^const SCRIPT_VERSION = "([0-9.]+)";$/.exec(declaration)?.[1] ?? null;
+}
+
+/**
+ * 在更新前保留上一版，再通过同目录暂存文件替换。iCloud 同步没有原子比较并交换，
+ * 因此提交前复读目标，发现其他设备的修改即终止。
+ */
+async function installScriptUpdate(source) {
+  const fm = FileManager.iCloud();
+  const directory = fm.documentsDirectory();
+  const target = fm.joinPath(directory, `${INSTALLED_SCRIPT_NAME}.js`);
+  const backup = fm.joinPath(directory, `${INSTALLED_SCRIPT_NAME}.js.bak`);
+  const pending = fm.joinPath(directory, `${INSTALLED_SCRIPT_NAME}.js.pending`);
+
+  if (!fm.fileExists(target)) {
+    throw new Error("Missing installed script");
+  }
+  if (!fm.isFileDownloaded(target)) {
+    await fm.downloadFileFromiCloud(target);
+  }
+  const previous = fm.readString(target);
+  if (readScriptVersion(previous) !== SCRIPT_VERSION) {
+    throw new Error("Installed script version changed");
+  }
+
+  try {
+    fm.writeString(pending, source);
+    if (fm.readString(pending) !== source || fm.readString(target) !== previous) {
+      throw new Error("Script staging failed");
+    }
+    fm.writeString(backup, previous);
+    if (fm.readString(backup) !== previous || fm.readString(target) !== previous) {
+      throw new Error("Script backup verification failed");
+    }
+
+    try {
+      fm.move(pending, target);
+      if (fm.readString(target) !== source) {
+        throw new Error("Installed script verification failed");
+      }
+    } catch (error) {
+      // 仅在正式文件消失时非覆盖恢复，保留可能由其他设备同步进来的版本。
+      if (!fm.fileExists(target)) {
+        fm.copy(backup, target);
+      }
+      throw error;
+    }
+  } finally {
+    try {
+      if (fm.fileExists(pending)) {
+        fm.remove(pending);
+      }
+    } catch {
+      console.log("脚本更新暂存文件清理失败");
+    }
+  }
+}
+
+/**
+ * 从项目的 GitHub 正式发布检查更新。只有用户确认后才下载脚本和写入 iCloud。
+ */
+async function presentScriptUpdate() {
+  if (Script.name() !== INSTALLED_SCRIPT_NAME) {
+    await presentMessage("无法在线更新", "请将 iCloud 中的 Scriptable 脚本命名为 Tesla Widget 后重试。");
+    return;
+  }
+
+  let release;
+  let tag;
+  let assetSize;
+  try {
+    const request = new Request(`https://api.github.com/repos/${RELEASE_REPOSITORY}/releases/latest`);
+    request.timeoutInterval = 15;
+    release = await request.loadJSON();
+    tag = release?.tag_name;
+    const version = typeof tag === "string" && tag.startsWith("v") && parseScriptVersion(tag.slice(1));
+    if (!version || release.draft !== false || release.prerelease !== false) {
+      throw new Error("Invalid release");
+    }
+    const installed = parseScriptVersion(SCRIPT_VERSION);
+    const difference = version.findIndex((part, index) => part !== installed[index]);
+    if (difference === -1 || version[difference] < installed[difference]) {
+      await presentMessage("暂无可用更新", `当前版本 v${SCRIPT_VERSION}`);
+      return;
+    }
+    const asset = release.assets?.find((entry) => entry?.name === RELEASE_SCRIPT_ASSET);
+    assetSize = asset?.size;
+    if (!Number.isSafeInteger(assetSize) || assetSize <= 0 || assetSize > MAX_RELEASE_SCRIPT_BYTES) {
+      throw new Error("Invalid release asset");
+    }
+  } catch {
+    await presentMessage("检查更新失败", "暂时无法读取正式发布版本，请稍后重试。");
+    return;
+  }
+
+  const confirmation = new Alert();
+  confirmation.title = `更新到 ${tag}？`;
+  const notes = typeof release.body === "string" ? release.body.trim().slice(0, 600) : "";
+  confirmation.message = `当前版本 v${SCRIPT_VERSION}${notes ? "\n\n" + notes : ""}`;
+  confirmation.addAction("下载并更新");
+  confirmation.addCancelAction("取消");
+  if (await confirmation.presentAlert() !== 0) {
+    return;
+  }
+
+  try {
+    // 根据已验证的标签拼接固定仓库地址，避免使用响应中提供的任意下载地址。
+    const download = new Request(`https://github.com/${RELEASE_REPOSITORY}/releases/download/${tag}/${RELEASE_SCRIPT_ASSET}`);
+    download.timeoutInterval = 30;
+    const source = await download.loadString();
+    if (readScriptVersion(source) !== tag.slice(1) || Data.fromString(source).getBytes().length !== assetSize) {
+      throw new Error("Downloaded script does not match release");
+    }
+    await installScriptUpdate(source);
+  } catch {
+    await presentMessage("更新失败", "请重新打开 Scriptable 后检查脚本。若脚本无法运行，可在「文件」中检查 Tesla Widget.js.bak 备份。");
+    return;
+  }
+  await presentMessage("更新已保存", "请重新打开并运行 Tesla Widget。其他设备将在 iCloud 同步后收到新版。");
+}
+
+/**
+ * 展示已配置 App 的操作菜单，并按固定动作下标打开页面、管理配置或检查更新。
  *
  * 使用场景：Scriptable 在 App 内运行且 iCloud 正式配置已验证。入参为标准化
  * `runtimeConfig` 和当前 `carId`；无业务返回值。菜单固定使用 sheet，动作下标 0
- * 调用 WebView，下标 1 调用配置表单，取消或任何其他返回值直接结束；下游异常原样
+ * 调用 WebView，下标 1 调用配置表单，下标 2 检查更新；下游异常原样
  * 抛出，调用方负责完成 Script 生命周期。
  */
 async function presentAppMenu(runtimeConfig, carId) {
@@ -1138,6 +1283,7 @@ async function presentAppMenu(runtimeConfig, carId) {
   menu.message = "请选择要执行的操作";
   menu.addAction("打开 TeslaMate");
   menu.addAction("管理配置");
+  menu.addAction("检查更新");
   menu.addCancelAction("取消");
 
   const actionIndex = await menu.presentSheet();
@@ -1146,9 +1292,11 @@ async function presentAppMenu(runtimeConfig, carId) {
     await openTeslaMateWebView(runtimeConfig, carId);
     return;
   }
-  // 固定下标 1 进入已预填表单；取消和越界下标不执行任何业务动作。
+  // 保持现有菜单动作的下标，更新只从手动运行菜单进入。
   if (actionIndex === 1) {
     await presentConfigForm(runtimeConfig);
+  } else if (actionIndex === 2) {
+    await presentScriptUpdate();
   }
 }
 

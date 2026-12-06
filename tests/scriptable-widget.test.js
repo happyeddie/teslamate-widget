@@ -829,7 +829,7 @@ test("App 操作菜单选择打开 TeslaMate 时展示当前车辆 WebView", asy
   cleanupRuntimeDirectories(t, result);
 
   assert.deepEqual(result.alerts[0], {
-    actions: ["打开 TeslaMate", "管理配置"],
+    actions: ["打开 TeslaMate", "管理配置", "检查更新"],
     cancelAction: "取消",
     message: "请选择要执行的操作",
     presentation: "sheet",
@@ -3259,4 +3259,120 @@ test("iCloud 读取和写入失败不会泄露配置", async (t) => {
       newSentinelWebUrl
     ]);
   });
+});
+
+test("手动更新只安装确认过且匹配正式发布的脚本", async (t) => {
+  const installedPath = "Tesla Widget.js";
+  const installedSource = fs.readFileSync(SCRIPT_PATH, "utf8");
+  const installedVersion = require("../package.json").version;
+  const installedDeclaration = `const SCRIPT_VERSION = "${installedVersion}";`;
+  assert.ok(installedSource.includes(installedDeclaration));
+  const versionParts = installedVersion.split(".").map(Number);
+  versionParts[2]++;
+  const nextVersion = versionParts.join(".");
+  const candidate = installedSource.replace(
+    installedDeclaration,
+    `const SCRIPT_VERSION = "${nextVersion}";`
+  ) + "\n// 新版测试\n";
+  const release = {
+    tag_name: `v${nextVersion}`,
+    draft: false,
+    prerelease: false,
+    body: "更新说明",
+    assets: [{
+      name: "Tesla-Widget.js",
+      size: Buffer.byteLength(candidate),
+      browser_download_url: "https://unexpected.example.test/script.js"
+    }]
+  };
+  const cases = [
+    { name: "成功替换并保留上一版", title: "更新已保存", updated: true, backedUp: true },
+    { name: "取消不下载", title: `更新到 v${nextVersion}？`, confirm: -1, checksOnly: true },
+    {
+      name: "相同版本不重新下载",
+      title: "暂无可用更新",
+      release: { ...release, tag_name: `v${installedVersion}` },
+      checksOnly: true,
+      noPrompt: true
+    },
+    {
+      name: "预发布不进入安装",
+      title: "检查更新失败",
+      release: { ...release, prerelease: true },
+      checksOnly: true,
+      noPrompt: true
+    },
+    {
+      name: "下载字节数不匹配",
+      title: "更新失败",
+      source: candidate + " "
+    },
+    {
+      name: "正文版本不匹配",
+      title: "更新失败",
+      source: candidate.replace(`"${nextVersion}"`, `"${installedVersion}"`)
+    },
+    {
+      name: "提交失败保留上一版",
+      title: "更新失败",
+      failures: { moveAtCall: 1 },
+      backedUp: true
+    },
+    {
+      name: "旧会话无法覆盖已更新文件",
+      title: "更新失败",
+      onDisk: candidate
+    },
+    {
+      name: "脚本名称不匹配时不联网",
+      title: "无法在线更新",
+      scriptName: "Telsa Car",
+      checksOnly: true,
+      noPrompt: true
+    }
+  ];
+
+  for (const updateCase of cases) {
+    await t.test(updateCase.name, async (subtest) => {
+      const fixture = readyICloudFixture();
+      const previous = updateCase.onDisk ?? installedSource;
+      const result = await runScriptableScript({
+        ...fixture,
+        runsInApp: true,
+        scriptName: updateCase.scriptName ?? "Tesla Widget",
+        alertResponses: [
+          { index: 2 },
+          ...(!updateCase.noPrompt ? [{ index: updateCase.confirm ?? 0 }] : []),
+          { index: 0 }
+        ],
+        iCloudFiles: { ...fixture.iCloudFiles, [installedPath]: previous },
+        iCloudDownloadedFiles: [...fixture.iCloudDownloadedFiles, installedPath],
+        iCloudFailures: updateCase.failures,
+        jsonResponse: updateCase.release ?? release,
+        stringResponse: () => updateCase.source ?? candidate
+      });
+      cleanupRuntimeDirectories(subtest, result);
+
+      const expectedRequests = updateCase.scriptName ? [] : [
+        "https://api.github.com/repos/happyeddie/teslamate-widget/releases/latest"
+      ];
+      if (!updateCase.checksOnly) {
+        expectedRequests.push(`https://github.com/happyeddie/teslamate-widget/releases/download/v${nextVersion}/Tesla-Widget.js`);
+      }
+      assert.deepEqual(result.requests.map(({ url }) => url), expectedRequests);
+      assert.equal(result.alerts.at(-1).title, updateCase.title);
+      assert.equal(result.script.completed, true);
+      const directory = result.iCloudDocumentsDirectory;
+      assert.equal(fs.readFileSync(path.join(directory, installedPath), "utf8"), updateCase.updated ? candidate : previous);
+      const backup = path.join(directory, installedPath + ".bak");
+      if (updateCase.backedUp) {
+        assert.equal(fs.readFileSync(backup, "utf8"), installedSource);
+      } else {
+        assert.equal(fs.existsSync(backup), false);
+      }
+      assert.equal(fs.existsSync(path.join(directory, installedPath + ".pending")), false);
+      assert.equal(fs.readFileSync(path.join(directory, ICLOUD_CONFIG_PATH), "utf8"), fixture.iCloudFiles[ICLOUD_CONFIG_PATH]);
+      assert.equal(fs.existsSync(path.join(result.documentsDirectory, "tesla")), false);
+    });
+  }
 });

@@ -132,6 +132,14 @@ npm run capture:iphone -- --reveal-dev-mode
 - `Location.reverseGeocode()` 和 Amap 静态地图请求在测试中是模拟结果，真机权限、网络、Key 配额仍需人工确认。
 - 真机发布前必须用真实截图脚本验证中号 widget 和锁屏 accessory widget 的视觉效果。
 
+## 发布可在线更新的脚本
+
+1. 将 `Telsa Car.js` 头部的 `SCRIPT_VERSION` 和 `package.json` 的版本号一同更新为稳定版本，例如 `0.2.1`。运行 `npm test`。
+2. 用与该版本对应的 Git 标签（例如 `v0.2.1`）创建 GitHub Release 草稿。将源脚本原样复制为 `Tesla-Widget.js`，以附件上传，并填写发布说明。
+3. 将 Release 发布为正式版本并设为 Latest。在线更新通过固定仓库的正式发布获取脚本，并核对附件字节数和脚本头部版本。附件信任基于 GitHub HTTPS 和仓库发布权限。
+
+真机验收时，先在一台已完成配置的 iPhone 上安装较早且支持更新的版本，脚本名使用 `Tesla Widget`。手动运行脚本，检查更新、取消一次，再确认更新。保存后重新打开脚本，检查是否显示新版本并能打开 TeslaMate。核对 `Tesla Widget.js.bak` 是上一版，再用备份副本替换正式脚本并确认可以恢复运行。若使用第二台设备，等 iCloud 同步后检查版本。
+
 ## iCloud 跨设备真实验收清单
 
 以下项目只记录通过/未通过；不要粘贴配置内容、配置路径正文、包含隐私位置的截图或系统日志原文。Node runtime stub 不能证明 iCloud 上传、占位文件回收、冲突处理或跨设备传播，发布前请在真实设备上完成此清单。
